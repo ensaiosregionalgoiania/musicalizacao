@@ -6,8 +6,21 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/usuario/$(request.auth.uid)).data.usu_admin == true;
     }
     match /inscricao/{id} {
-      allow create: if request.resource.data.criado_em == request.time;
-      allow read, update, delete: if admin();
+      // quem tem o código chega ao ID; listar todas é só para administrador
+      allow get: if true;
+      allow list, delete: if admin();
+      allow create: if dataValida();
+      allow update: if admin() || (resource.data.ins_status == 'parcial' && dataValida())
+        || (request.resource.data.ins_status == 'completa'
+            && request.resource.data.ins_data_inscricao == resource.data.ins_data_inscricao);
+    }
+    function dataValida() {
+      return (request.resource.data.ins_status == 'parcial' && request.resource.data.ins_data_inscricao == null)
+        || (request.resource.data.ins_status == 'completa' && request.resource.data.ins_data_inscricao == request.time);
+    }
+    match /acesso/{chave} {
+      allow get: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['filhos']);
     }
     match /cidade/{id} { allow read: if true; allow write: if admin(); }
     match /igreja/{id} { allow read: if true; allow write: if admin(); }

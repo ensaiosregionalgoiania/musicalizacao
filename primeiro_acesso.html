@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Primeiro Acesso - Trocar Senha</title>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+        h1 { color: #2c3e50; margin-bottom: 10px; }
+        h2 { color: #667eea; font-size: 1rem; margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; text-align: left; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; color: #555; }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        input:focus { outline: none; border-color: #667eea; }
+        button {
+            width: 100%;
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover { background: #219a52; }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .mensagem {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        .erro { background: #fee; color: #c0392b; border-left: 4px solid #e74c3c; }
+        .sucesso { background: #efe; color: #27ae60; border-left: 4px solid #27ae60; }
+        .info { background: #e3f2fd; color: #2980b9; border-left: 4px solid #3498db; }
+        .senha-regras { font-size: 0.8rem; color: #7f8c8d; margin-top: 5px; }
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #fff;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎵 Musicalização Infantil</h1>
+        <h2>🔄 Primeiro Acesso - Troca de Senha Obrigatória</h2>
+
+        <div class="info" style="margin-bottom: 20px; padding: 10px;">
+            ⚠️ Esta é a sua primeira vez acessando o sistema.<br>
+            Por segurança, você precisa cadastrar uma nova senha.
+        </div>
+
+        <div class="form-group">
+            <label>🔑 Nova Senha (mínimo 6 caracteres)</label>
+            <input type="password" id="novaSenha" placeholder="••••••••" autocomplete="new-password">
+            <div class="senha-regras">Use letras, números ou símbolos. Mínimo 6 caracteres.</div>
+        </div>
+        <div class="form-group">
+            <label>🔑 Confirmar Nova Senha</label>
+            <input type="password" id="confirmarSenha" placeholder="••••••••" autocomplete="new-password">
+        </div>
+
+        <button id="btnTrocar" onclick="trocarSenha()">✅ Trocar Senha e Acessar</button>
+
+        <button type="button" style="background:#95a5a6" onclick="auth.signOut()">Cancelar</button>
+
+        <div id="mensagem"></div>
+    </div>
+
+    <script src="firebase-config.js"></script>
+    <script>
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        let usuarioAtual = null;
+        let documentoUsuario = null; // referência do documento no Firestore
+        let emailAtual = null;
+
+        // ===== Buscar perfil pelo ID do documento (UID) =====
+        async function buscarPerfilUsuario(user) {
+            const doc = await db.collection("usuario").doc(user.uid).get();
+            return doc.exists ? doc : null;
+        }
+
+        function mostrarMensagem(texto, tipo) {
+            document.getElementById('mensagem').innerHTML =
+                '<div class="mensagem ' + tipo + '">' + texto + '</div>';
+        }
+
+        // ===== Verificar estado de autenticação =====
+        auth.onAuthStateChanged(async (user) => {
+            if (!user) {
+                window.location.href = 'index.html';
+                return;
+            }
+
+            usuarioAtual = user;
+            emailAtual = user.email;
+
+            try {
+                const docSnap = await buscarPerfilUsuario(user);
+
+                if (!docSnap) {
+                    await auth.signOut();
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                documentoUsuario = docSnap;
+
+                // Se já trocou a senha, volta para o app
+                if (docSnap.data().usu_primeiro_acesso === false) {
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                console.log("Usuário precisa trocar a senha temporária");
+
+            } catch (error) {
+                console.error("Erro ao verificar usuário:", error);
+                mostrarMensagem('❌ Erro ao verificar permissões: ' + error.message, 'erro');
+            }
+        });
+
+        // ===== Trocar senha =====
+        async function trocarSenha() {
+            const novaSenha = document.getElementById('novaSenha').value;
+            const confirmarSenha = document.getElementById('confirmarSenha').value;
+            const btn = document.getElementById('btnTrocar');
+
+            document.getElementById('mensagem').innerHTML = '';
+
+            if (!novaSenha || !confirmarSenha) {
+                mostrarMensagem('❌ Preencha ambos os campos', 'erro');
+                return;
+            }
+
+            if (novaSenha.length < 6) {
+                mostrarMensagem('❌ A senha deve ter pelo menos 6 caracteres', 'erro');
+                return;
+            }
+
+            if (novaSenha !== confirmarSenha) {
+                mostrarMensagem('❌ As senhas não coincidem', 'erro');
+                return;
+            }
+
+            if (novaSenha === '123456') {
+                mostrarMensagem('❌ A nova senha deve ser diferente da senha temporária (123456)', 'erro');
+                return;
+            }
+
+            if (!usuarioAtual) {
+                mostrarMensagem('❌ Sessão expirada. Faça login novamente.', 'erro');
+                setTimeout(() => window.location.href = 'index.html', 1500);
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span> Alterando senha...';
+            mostrarMensagem('🔄 Alterando senha...', 'info');
+
+            try {
+                // 2. Atualizar a senha no Authentication
+                await usuarioAtual.updatePassword(novaSenha);
+
+                // 3. Remover a flag de primeiro acesso no Firestore
+                await documentoUsuario.ref.update({
+                    usu_primeiro_acesso: false,
+                    usu_data_atualizado: firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+                mostrarMensagem('✅ Senha alterada com sucesso! Redirecionando...', 'sucesso');
+
+                // 4. Redirecionar para o sistema
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 1500);
+
+            } catch (error) {
+                console.error("Erro ao trocar senha:", error);
+
+                let msg = '❌ Erro ao trocar senha';
+                switch (error.code) {
+                    case 'auth/weak-password':
+                        msg = '❌ A senha é muito fraca. Use pelo menos 6 caracteres.';
+                        break;
+                    case 'auth/requires-recent-login':
+                        msg = '❌ Sessão expirada. Faça login novamente.';
+                        break;
+                    case 'auth/wrong-password':
+                        msg = '❌ Senha temporária incorreta.';
+                        break;
+                    default:
+                        msg = '❌ ' + error.message;
+                }
+
+                mostrarMensagem(msg, 'erro');
+                btn.disabled = false;
+                btn.innerHTML = '✅ Trocar Senha e Acessar';
+            }
+        }
+
+        // ===== Enter para trocar =====
+        document.getElementById('confirmarSenha').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') trocarSenha();
+        });
+    </script>
+</body>
+</html>
