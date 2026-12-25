@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function admin() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/usuario/$(request.auth.uid)).data.usu_admin == true;
+    }
+    match /inscricao/{id} {
+      allow create: if request.resource.data.criado_em == request.time;
+      allow read, update, delete: if admin();
+    }
+    match /cidade/{id} { allow read: if true; allow write: if admin(); }
+    match /igreja/{id} { allow read: if true; allow write: if admin(); }
+    match /usuario/{id} {
+      allow read: if admin() || (request.auth != null && request.auth.uid == id);
+      allow write: if admin();
+      allow update: if request.auth != null && request.auth.uid == id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usu_primeiro_acesso']);
+    }
+    match /{colecao}/{id} {
+      allow read, write: if colecao in ['setor', 'funcao', 'usuariofuncao'] && admin();
+    }
+  }
+}

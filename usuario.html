@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerenciar Usuários - Agenda Musical</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #fff; margin: 0; padding: 20px; color: #1a202c;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { margin: 0 0 24px; font-size: 22px; color: #2d3748; display: flex; align-items: center; gap: 10px; }
+    h1::before { content: "👤"; font-size: 26px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .form-grid .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 13px; font-weight: 600; color: #4a5568; margin-bottom: 4px; }
+    input[type="text"], input[type="email"], select {
+      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e0;
+      border-radius: 8px; font-size: 14px; transition: border-color 0.2s;
+      background: #fff;
+    }
+    input:focus, select:focus { outline: none; border-color: #4299e1; box-shadow: 0 0 0 3px rgba(66,153,225,0.15); }
+    input:disabled, select:disabled { background: #edf2f7; color: #a0aec0; cursor: not-allowed; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; padding-top: 22px; }
+    .checkbox-row input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+    .checkbox-row label { margin: 0; cursor: pointer; }
+    .char-counter { font-size: 11px; color: #a0aec0; text-align: right; margin-top: 2px; }
+    .btn-row { display: flex; gap: 10px; margin-bottom: 20px; }
+    button {
+      padding: 11px 20px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #4299e1; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #3182ce; }
+    .btn-secondary { background: #e2e8f0; color: #4a5568; }
+    .btn-secondary:hover:not(:disabled) { background: #cbd5e0; }
+    .btn-danger { background: #f56565; color: #fff; padding: 7px 12px; font-size: 12px; }
+    .btn-danger:hover:not(:disabled) { background: #e53e3e; }
+    .btn-edit { background: #ed8936; color: #fff; padding: 7px 12px; font-size: 12px; }
+    .btn-edit:hover:not(:disabled) { background: #dd6b20; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #718096; font-weight: 600; }
+    td { font-size: 13px; }
+    .actions { display: flex; gap: 5px; justify-content: flex-end; }
+    .empty-state { text-align: center; padding: 40px 20px; color: #a0aec0; font-size: 14px; }
+    .status { padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; display: none; }
+    .status.success { display: block; background: #c6f6d5; color: #22543d; }
+    .status.error { display: block; background: #fed7d7; color: #742a2a; }
+    .status.info { display: block; background: #bee3f8; color: #2a4365; }
+    .admin-cell { text-align: center; }
+    .admin-cell input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+    .aviso-box {
+      background: #fefcbf; border: 1px solid #ecc94b; border-radius: 8px;
+      padding: 12px 14px; margin-bottom: 16px; font-size: 13px; color: #744210;
+    }
+
+    /* Multiselect de funções */
+    .multiselect {
+      border: 1px solid #cbd5e0; border-radius: 8px;
+      padding: 8px; max-height: 200px; overflow-y: auto;
+      background: #f7fafc;
+    }
+    .multiselect label {
+      display: flex; align-items: center; gap: 8px;
+      padding: 5px 8px; border-radius: 6px; cursor: pointer;
+      font-size: 13px; font-weight: 400; color: #2d3748;
+      flex-wrap: wrap;
+    }
+    .multiselect label:hover { background: #edf2f7; }
+    .multiselect input[type="checkbox"] {
+      width: 16px; height: 16px; accent-color: #4299e1; cursor: pointer;
+      flex-shrink: 0;
+    }
+    .multiselect .funcao-secretario-input {
+      display: none;
+      margin-left: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      border: 1px solid #cbd5e0;
+      border-radius: 6px;
+      width: 240px;
+      background: #fff;
+      flex: 1;
+      min-width: 160px;
+    }
+    .multiselect-empty { color: #a0aec0; font-size: 13px; padding: 8px; }
+    .selected-count { font-size: 11px; color: #718096; margin-top: 3px; }
+
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+/* ===== Ordenação ===== */
+th .sortable { cursor: default; }
+th .sort-arrows { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
+th .arrow {
+  padding: 0 4px; font-size: 10px; line-height: 1;
+  background: transparent; color: #a0aec0; border: none; cursor: pointer;
+  font-family: inherit; text-transform: none; letter-spacing: 0;
+}
+th .arrow:hover { color: #4299e1; }
+th .arrow.active { color: #2d3748; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Gerenciar Usuários</h1>
+    <div id="avisoArea"></div>
+    <div id="status" class="status"></div>
+
+    <div class="form-grid">
+      <div class="full">
+        <label>Nome *</label>
+        <input type="text" id="nomeInput" maxlength="50" placeholder="Nome completo (máx. 50)">
+        <div class="char-counter"><span id="nomeCount">0</span>/50</div>
+      </div>
+      <div>
+        <label id="emailLabel">E-mail</label>
+        <input type="email" id="emailInput" maxlength="50" placeholder="email@exemplo.com">
+        <div class="char-counter"><span id="emailCount">0</span>/50</div>
+      </div>
+      <div>
+        <label>WhatsApp</label>
+        <input type="text" id="whatsappInput" placeholder="(99)9999-9999">
+      </div>
+      <div class="full">
+        <label for="igrejaSelect">Igreja de vinculação *</label>
+        <input type="search" id="buscaIgreja" placeholder="Digite parte do nome, cidade ou setor..." autocomplete="off" style="width:100%; box-sizing:border-box; margin-bottom:6px;">
+        <small id="buscaIgrejaTotal" aria-live="polite"></small>
+        <select id="igrejaSelect">
+          <option value="">Carregando igrejas...</option>
+        </select>
+      </div>
+      <div class="full">
+        <label>Funções (selecione uma ou mais)</label>
+        <div id="funcaoMultiselect" class="multiselect">
+          <div class="multiselect-empty">Carregando funções...</div>
+        </div>
+        <div class="selected-count"><span id="funcaoCount">0</span> selecionada(s)</div>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="adminCheck">
+        <label for="adminCheck">Administrador</label>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="salvarBtn" class="btn-primary">Incluir</button>
+      <button id="cancelarBtn" class="btn-secondary" style="display:none;">Cancelar</button>
+    </div>
+
+    <table>
+<thead>
+  <tr>
+    <th>
+      <span class="sortable">Nome</span>
+      <span class="sort-arrows">
+        <button type="button" class="arrow" data-col="nome" data-dir="asc" title="Crescente">▲</button>
+        <button type="button" class="arrow" data-col="nome" data-dir="desc" title="Decrescente">▼</button>
+      </span>
+    </th>
+    <th>
+      <span class="sortable">E-mail</span>
+      <span class="sort-arrows">
+        <button type="button" class="arrow" data-col="email" data-dir="asc" title="Crescente">▲</button>
+        <button type="button" class="arrow" data-col="email" data-dir="desc" title="Decrescente">▼</button>
+      </span>
+    </th>
+    <th>
+      <span class="sortable">WhatsApp</span>
+      <span class="sort-arrows">
+        <button type="button" class="arrow" data-col="whatsapp" data-dir="asc" title="Crescente">▲</button>
+        <button type="button" class="arrow" data-col="whatsapp" data-dir="desc" title="Decrescente">▼</button>
+      </span>
+    </th>
+    <th>
+      <span class="sortable">Igreja</span>
+      <span class="sort-arrows">
+        <button type="button" class="arrow" data-col="igreja" data-dir="asc" title="Crescente">▲</button>
+        <button type="button" class="arrow" data-col="igreja" data-dir="desc" title="Decrescente">▼</button>
+      </span>
+    </th>
+    <th>
+      <span class="sortable">Funções</span>
+      <span class="sort-arrows">
+        <button type="button" class="arrow" data-col="funcoes" data-dir="asc" title="Crescente">▲</button>
+        <button type="button" class="arrow" data-col="funcoes" data-dir="desc" title="Decrescente">▼</button>
+      </span>
+    </th>
+    <th style="text-align:center;">
+      <span class="sortable">Admin</span>
+      <span class="sort-arrows">
+        <button type="button" class="arrow" data-col="admin" data-dir="asc" title="Crescente">▲</button>
+        <button type="button" class="arrow" data-col="admin" data-dir="desc" title="Decrescente">▼</button>
+      </span>
+    </th>
+    <th style="text-align:right;">Ações</th>
+  </tr>
+</thead>
+      <tbody id="tabelaBody">
+        <tr><td colspan="7" class="empty-state">Carregando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<script src="firebase-config.js"></script>
+<script>
+// ===== Firebase =====
+
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const usuariosRef    = db.collection("usuario");
+const igrejasRef     = db.collection("igreja");
+const setoresRef     = db.collection("setor");
+const cidadesRef     = db.collection("cidade");
+const funcoesRef     = db.collection("funcao");
+const usuarioFuncaoRef = db.collection("usuariofuncao");
+
+const secondaryApp = firebase.apps.find(a => a.name === "SecondaryApp") || firebase.initializeApp(firebaseConfig, "SecondaryApp");
+const secondaryAuth = secondaryApp.auth();
+
+const SENHA_PADRAO = "123456";
+let editandoId = null;
+let usuarioLogadoDocId = null;
+let ehPrimeiroAdmin = false;
+let ordenacao = { coluna: "nome", direcao: "asc" };
+let usuariosCarregados = [];
+let igrejasCache = {};
+let setoresCache = {};
+let cidadesCache = {};
+let funcoesCache = {};
+
+const nomeInput = document.getElementById("nomeInput");
+const emailInput = document.getElementById("emailInput");
+const whatsappInput = document.getElementById("whatsappInput");
+const igrejaSelect = document.getElementById("igrejaSelect");
+const adminCheck = document.getElementById("adminCheck");
+const salvarBtn = document.getElementById("salvarBtn");
+const cancelarBtn = document.getElementById("cancelarBtn");
+const tabelaBody = document.getElementById("tabelaBody");
+const statusEl = document.getElementById("status");
+const avisoArea = document.getElementById("avisoArea");
+const nomeCount = document.getElementById("nomeCount");
+const emailCount = document.getElementById("emailCount");
+const funcaoBox = document.getElementById("funcaoMultiselect");
+const funcaoCount = document.getElementById("funcaoCount");
+
+function mostrarStatus(msg, tipo = "info") {
+  statusEl.textContent = msg;
+  statusEl.className = `status ${tipo}`;
+  if (tipo !== "error") setTimeout(() => { statusEl.className = "status"; }, 5000);
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function formatarWhatsapp(valor) {
+  const d = valor.replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 2) return d;
+  if (d.length <= 6) return `(${d.slice(0,2)})${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0,2)})${d.slice(2,6)}-${d.slice(6)}`;
+  return `(${d.slice(0,2)})${d.slice(2,7)}-${d.slice(7)}`;
+}
+
+// O asterisco do e-mail só aparece quando "Administrador" está marcado
+function atualizarObrigatorioEmail() {
+  document.getElementById("emailLabel").textContent = adminCheck.checked ? "E-mail *" : "E-mail";
+}
+
+function validar() {
+  const nome = nomeInput.value.trim();
+  const email = emailInput.value.trim();
+  const whats = whatsappInput.value.trim();
+  const igrejaId = igrejaSelect.value;
+  if (!nome || nome.length > 50) return "Nome obrigatório (máx. 50 caracteres).";
+  if (adminCheck.checked && !email) return "E-mail é obrigatório para administrador.";
+  if (email && (email.length > 50 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return "E-mail inválido.";
+  if (whats && whats.replace(/\D/g,"").length < 10) return "WhatsApp deve ter 10 ou 11 dígitos.";
+  if (!igrejaId) return "Selecione a igreja de vinculação.";
+  return null;
+}
+
+async function obterIdUsuarioLogado() {
+  try {
+    const s = sessionStorage.getItem('usuarioLogado');
+    if (s) { const d = JSON.parse(s); if (d.docId) return d.docId; }
+  } catch (e) {}
+  const user = auth.currentUser;
+  if (!user || !user.email) return null;
+  const snap = await usuariosRef.where("usu_email", "==", user.email).limit(1).get();
+  return snap.empty ? null : snap.docs[0].id;
+}
+
+// ===== Carregar funções no multiselect =====
+async function carregarFuncoes() {
+  try {
+    const snap = await funcoesRef.get();
+    funcoesCache = {};
+    if (snap.empty) {
+      funcaoBox.innerHTML = '<div class="multiselect-empty">Nenhuma função cadastrada.</div>';
+      funcaoCount.textContent = "0";
+      return;
+    }
+    const funcoes = [];
+    snap.forEach(d => {
+      const f = d.data();
+      const nome = f.fun_nome || "(sem nome)";
+      funcoesCache[d.id] = nome;
+      funcoes.push({ id: d.id, nome, tipo: f.fun_tipofuncao || "" });
+    });
+    funcoes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+    const TIPO_LABEL = { M: "Ministério", S: "Secretário" };
+    let html = "";
+    funcoes.forEach(f => {
+      const tipoLabel = TIPO_LABEL[f.tipo] ? ` (${TIPO_LABEL[f.tipo]})` : "";
+      const nomeNorm = String(f.nome || "").trim().toUpperCase();
+      // funções que abrem o campo de texto (compara sem acentos)
+      const nomeSemAcento = nomeNorm.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const temCampoTexto =
+        (String(f.tipo).toUpperCase() === "S" && nomeSemAcento.includes("SECRETARIOS REGIONAIS")) ||
+        ["ANCIAES QUE ASSISTEM", "ENCARREGADOS REGIONAIS", "EXAMINADORAS DE ORGANISTAS"]
+          .some(n => nomeSemAcento.replace(/\s+/g, " ").includes(n));
+
+      html += `
+        <label>
+          <input type="checkbox" value="${escapeHtml(f.id)}" data-tipo="${escapeHtml(String(f.tipo || '').trim().toUpperCase())}">
+          <span>${escapeHtml(f.nome)}${escapeHtml(tipoLabel)}</span>
+          ${temCampoTexto ? `
+            <input type="text" class="funcao-secretario-input" maxlength="50"
+                   placeholder="Descreva a função (máx. 50)">
+          ` : ""}
+        </label>`;
+    });
+    funcaoBox.innerHTML = html;
+
+    const campos = funcaoBox.querySelectorAll(".funcao-secretario-input");
+    campos.forEach(campo => campo.addEventListener("input", () => {
+      campos.forEach(outro => {
+        if (outro !== campo && outro.closest("label").querySelector('input[type="checkbox"]').checked) outro.value = campo.value;
+      });
+    }));
+
+    funcaoBox.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.addEventListener("change", () => {
+        const label = cb.closest("label");
+        const input = label ? label.querySelector(".funcao-secretario-input") : null;
+        if (input) {
+          input.style.display = cb.checked ? "inline-block" : "none";
+          if (!cb.checked) input.value = "";
+          if (cb.checked) {
+            input.value = obterFuncaoSecretarioTexto();
+            input.focus();
+          }
+        }
+        atualizarContadorFuncoes();
+      });
+    });
+    atualizarContadorFuncoes();
+  } catch (err) {
+    console.error(err);
+    funcaoBox.innerHTML = '<div class="multiselect-empty">Erro ao carregar funções.</div>';
+    mostrarStatus("Erro ao carregar funções: " + err.message, "error");
+  }
+}
+
+function atualizarContadorFuncoes() {
+  const total = funcaoBox.querySelectorAll('input[type="checkbox"]:checked').length;
+  funcaoCount.textContent = total;
+}
+
+function obterFuncoesSelecionadas() {
+  return Array.from(
+    funcaoBox.querySelectorAll('input[type="checkbox"]:checked')
+  ).map(cb => cb.value);
+}
+
+function marcarFuncoes(ids) {
+  funcaoBox.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+    cb.checked = ids.includes(cb.value);
+    const label = cb.closest("label");
+    const input = label ? label.querySelector(".funcao-secretario-input") : null;
+    if (input) {
+      input.style.display = cb.checked ? "inline-block" : "none";
+      if (!cb.checked) input.value = "";
+    }
+  });
+  atualizarContadorFuncoes();
+}
+
+function obterFuncaoSecretarioTexto() {
+  const cbs = funcaoBox.querySelectorAll('input[type="checkbox"]:checked');
+  for (const cb of cbs) {
+    const label = cb.closest("label");
+    const input = label ? label.querySelector(".funcao-secretario-input") : null;
+    if (input && input.value.trim()) {
+      return input.value.trim().slice(0, 50);
+    }
+  }
+  return "";
+}
+
+// ===== Carregar igrejas =====
+// ===== Busca no select de igrejas (ignora acentos, maiúsculas e a ordem das palavras) =====
+const buscaIgreja = document.getElementById("buscaIgreja");
+let todasIgrejas = [];
+const semAcento = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function filtrarIgrejas() {
+  if (!todasIgrejas.length) return;
+  const palavras = semAcento(buscaIgreja.value).split(/\s+/).filter(Boolean);
+  const escolhida = igrejaSelect.value;
+  const achadas = todasIgrejas.filter(o => palavras.every(p => semAcento(o.text).includes(p)));
+  // mantém a igreja já escolhida, para não perder a seleção ao buscar
+  const visiveis = todasIgrejas.filter(o => achadas.includes(o) || o.value === escolhida);
+  igrejaSelect.replaceChildren(new Option("Selecione a igreja...", ""), ...visiveis);
+  igrejaSelect.value = escolhida;
+  igrejaSelect.size = palavras.length ? 8 : 1;
+  document.getElementById("buscaIgrejaTotal").textContent = palavras.length ? `${achadas.length} encontrada(s)` : "";
+}
+
+function limparBuscaIgreja() {
+  buscaIgreja.value = "";
+  filtrarIgrejas();
+}
+
+buscaIgreja.addEventListener("input", filtrarIgrejas);
+buscaIgreja.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+igrejaSelect.addEventListener("change", () => { igrejaSelect.size = 1; });
+
+async function carregarIgrejas() {
+  try {
+    const cidSnap = await cidadesRef.get();
+    cidadesCache = {};
+    cidSnap.forEach(d => {
+      const c = d.data();
+      cidadesCache[d.id] = c.cid_nome || "";
+      if (c.cidade_id !== undefined) cidadesCache[c.cidade_id] = c.cid_nome || "";
+    });
+
+    const setSnap = await setoresRef.get();
+    setoresCache = {};
+    setSnap.forEach(d => {
+      const s = d.data();
+      setoresCache[d.id] = { nome: s.set_nome || "", cidadeId: s.set_cid_id || "" };
+    });
+
+    const igrSnap = await igrejasRef.orderBy("igr_nome").get();
+    igrejasCache = {};
+    let options = '<option value="">Selecione a igreja...</option>';
+    igrSnap.forEach(d => {
+      const i = d.data();
+      igrejasCache[d.id] = { nome: i.igr_nome || "", setorId: i.igr_set_id || "" };
+      const setor = setoresCache[i.igr_set_id];
+      // cidade vem da igreja (igr_cid_id); se faltar, usa a cidade do setor
+      const cidadeNome = cidadesCache[i.igr_cid_id] || (setor ? cidadesCache[setor.cidadeId] : "") || "";
+      const setorNome = setor ? setor.nome : "";
+      const label = [i.igr_nome, cidadeNome, setorNome].filter(Boolean).join(" - ");
+      options += `<option value="${escapeHtml(d.id)}">${escapeHtml(label)}</option>`;
+    });
+    igrejaSelect.innerHTML = options;
+    todasIgrejas = [...igrejaSelect.options].slice(1);
+    filtrarIgrejas();
+
+    if (editandoId) {
+      const docSnap = await usuariosRef.doc(editandoId).get();
+      if (docSnap.exists && docSnap.data().usu_igr_id) {
+        igrejaSelect.value = docSnap.data().usu_igr_id;
+      }
+    }
+  } catch (err) {
+    console.error(err);
+    igrejaSelect.innerHTML = '<option value="">Erro ao carregar igrejas</option>';
+    mostrarStatus("Erro ao carregar igrejas: " + err.message, "error");
+  }
+}
+
+async function carregarUsuarios() {
+  tabelaBody.innerHTML = '<tr><td colspan="7" class="empty-state">Carregando...</td></tr>';
+  try {
+    const snap = await usuariosRef.get(); // ordenação no cliente
+    const vinculosSnap = await usuarioFuncaoRef.get();
+    const funcoesPorUsuario = {};
+    vinculosSnap.forEach(d => {
+      const v = d.data();
+      if (!funcoesPorUsuario[v.usufun_usuario_id]) {
+        funcoesPorUsuario[v.usufun_usuario_id] = [];
+      }
+      funcoesPorUsuario[v.usufun_usuario_id].push(v.usufun_funcao_id);
+    });
+
+    usuariosCarregados = [];
+    snap.forEach(d => {
+      const u = d.data();
+      const igr = igrejasCache[u.usu_igr_id];
+      const igrLabel = igr ? igr.nome : (u.usu_igr_id ? "(igreja não encontrada)" : "—");
+      const funcIds = funcoesPorUsuario[d.id] || [];
+      const funcNomes = funcIds.map(id => funcoesCache[id] || "(função não encontrada)");
+      const funcTexto = funcNomes.length ? funcNomes.join(" _ ") : "—";
+
+      usuariosCarregados.push({
+        id: d.id,
+        nome: u.usu_nome ?? "",
+        email: u.usu_email ?? "",
+        whatsapp: u.usu_whatsapp ?? "",
+        igrejaId: u.usu_igr_id ?? "",
+        igrejaLabel: igrLabel,
+        funcoesTexto: funcTexto,
+        admin: !!u.usu_admin,
+        funcao: u.usu_funcao ?? ""
+      });
+    });
+
+    renderizarUsuarios();
+  } catch (err) {
+    tabelaBody.innerHTML = '<tr><td colspan="7" class="empty-state">Erro ao carregar.</td></tr>';
+    mostrarStatus("Erro: " + err.message, "error");
+  }
+}
+
+function renderizarUsuarios() {
+  if (!usuariosCarregados.length) {
+    tabelaBody.innerHTML = '<tr><td colspan="7" class="empty-state">Nenhum usuário cadastrado.</td></tr>';
+    atualizarSetas();
+    return;
+  }
+
+  const { coluna, direcao } = ordenacao;
+  const fator = direcao === "asc" ? 1 : -1;
+
+  const lista = [...usuariosCarregados].sort((a, b) => {
+    switch (coluna) {
+      case "email":
+        return (a.email || "").localeCompare(b.email || "", "pt-BR") * fator;
+      case "whatsapp":
+        return (a.whatsapp || "").localeCompare(b.whatsapp || "", "pt-BR") * fator;
+      case "igreja":
+        return (a.igrejaLabel || "").localeCompare(b.igrejaLabel || "", "pt-BR") * fator;
+      case "funcoes":
+        return (a.funcoesTexto || "").localeCompare(b.funcoesTexto || "", "pt-BR") * fator;
+      case "admin":
+        // false (0) vem antes de true (1) no crescente
+        return ((a.admin ? 1 : 0) - (b.admin ? 1 : 0)) * fator;
+      case "nome":
+      default:
+        return (a.nome || "").localeCompare(b.nome || "", "pt-BR") * fator;
+    }
+  });
+
+  let html = "";
+  lista.forEach(u => {
+    html += `<tr>
+      <td>${escapeHtml(u.nome)}</td>
+      <td>${escapeHtml(u.email)}</td>
+      <td>${escapeHtml(u.whatsapp)}</td>
+      <td>${escapeHtml(u.igrejaLabel)}</td>
+      <td>${escapeHtml(u.funcoesTexto)}</td>
+      <td class="admin-cell"><input type="checkbox" class="admin-toggle" data-id="${escapeHtml(u.id)}" ${u.admin ? "checked" : ""}></td>
+      <td><div class="actions">
+        <button type="button" class="btn-edit"
+          data-id="${escapeHtml(u.id)}"
+          data-nome="${escapeHtml(u.nome)}"
+          data-email="${escapeHtml(u.email)}"
+          data-whats="${escapeHtml(u.whatsapp)}"
+          data-admin="${u.admin ? 1 : 0}"
+          data-igreja="${escapeHtml(u.igrejaId)}"
+          data-funcao="${escapeHtml(u.funcao)}">Editar</button>
+        <button type="button" class="btn-danger" data-id="${escapeHtml(u.id)}" data-nome="${escapeHtml(u.nome)}">Excluir</button>
+      </div></td>
+    </tr>`;
+  });
+  tabelaBody.innerHTML = html;
+
+  tabelaBody.querySelectorAll(".btn-edit").forEach(b => b.addEventListener("click", () => iniciarEdicao(b.dataset)));
+  tabelaBody.querySelectorAll(".btn-danger").forEach(b => b.addEventListener("click", () => excluirUsuario(b.dataset.id, b.dataset.nome)));
+  tabelaBody.querySelectorAll(".admin-toggle").forEach(cb => cb.addEventListener("change", () => toggleAdmin(cb.dataset.id, cb.checked)));
+
+  atualizarSetas();
+}
+
+function atualizarSetas() {
+  document.querySelectorAll("th .arrow").forEach(btn => {
+    const ativo = btn.dataset.col === ordenacao.coluna && btn.dataset.dir === ordenacao.direcao;
+    btn.classList.toggle("active", ativo);
+  });
+}
+
+// ===== Salvar (incluir/alterar) + gravar vínculos usuariofuncao =====
+async function salvar(e) {
+  if (e) e.preventDefault();
+  const erro = validar();
+  if (erro) { mostrarStatus(erro, "error"); return; }
+
+  salvarBtn.disabled = true;
+  salvarBtn.textContent = editandoId ? "Salvando..." : "Incluindo...";
+
+  const nome = nomeInput.value.trim();
+  const email = emailInput.value.trim();
+  const whatsapp = whatsappInput.value.trim();
+  const igrejaId = igrejaSelect.value;
+  const funcoesSelecionadas = obterFuncoesSelecionadas();
+  const funcaoSecretarioTexto = obterFuncaoSecretarioTexto();
+
+  try {
+    if (editandoId) {
+      if (!usuarioLogadoDocId) usuarioLogadoDocId = await obterIdUsuarioLogado();
+      const novoAcesso = {};
+      if (!emailInput.disabled && email) {
+        const cred = await secondaryAuth.createUserWithEmailAndPassword(email, SENHA_PADRAO);
+        Object.assign(novoAcesso, { usu_email: email, usu_uid: cred.user.uid, usu_primeiro_acesso: true });
+        await secondaryAuth.signOut();
+      }
+
+      await usuariosRef.doc(editandoId).update({
+        ...novoAcesso,
+        usu_nome: nome,
+        usu_whatsapp: whatsapp,
+        usu_igr_id: igrejaId,
+        usu_admin: adminCheck.checked,
+        //usu_primeiro_acesso: true,
+        usu_funcao: funcaoSecretarioTexto,
+        usu_data_atualizacao: firebase.firestore.FieldValue.serverTimestamp(),
+        usu_id_responsavel: usuarioLogadoDocId || null
+      });
+
+      const vinculosAntigos = await usuarioFuncaoRef
+        .where("usufun_usuario_id", "==", editandoId)
+        .get();
+
+      const batch = db.batch();
+      vinculosAntigos.forEach(d => batch.delete(d.ref));
+      funcoesSelecionadas.forEach(funId => {
+        const ref = usuarioFuncaoRef.doc();
+        batch.set(ref, {
+          usufun_usuario_id: editandoId,
+          usufun_funcao_id: funId,
+          usufun_responsavel_id: usuarioLogadoDocId || null,
+          usufun_data_atualizacao: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      });
+      await batch.commit();
+
+      mostrarStatus(novoAcesso.usu_email ? "Usuário alterado. Senha padrão: 123456" : "Usuário alterado.", "success");
+      sairModoEdicao();
+      await carregarUsuarios();
+    } else {
+      // Sem e-mail não há conta de login: grava só o cadastro, com ID automático
+      let uid = null;
+      if (email) {
+        const cred = await secondaryAuth.createUserWithEmailAndPassword(email, SENHA_PADRAO);
+        uid = cred.user.uid;
+        await secondaryAuth.signOut();
+      }
+      const novoUid = uid || usuariosRef.doc().id;
+
+      if (ehPrimeiroAdmin) {
+        await auth.signInWithEmailAndPassword(email, SENHA_PADRAO);
+      } else if (!usuarioLogadoDocId) {
+        usuarioLogadoDocId = await obterIdUsuarioLogado();
+      }
+
+      await usuariosRef.doc(novoUid).set({
+        usu_nome: nome,
+        usu_email: email,
+        usu_whatsapp: whatsapp,
+        usu_igr_id: igrejaId,
+        usu_admin: adminCheck.checked,
+        usu_primeiro_acesso: true,
+        usu_uid: uid,
+        usu_funcao: funcaoSecretarioTexto,
+        usu_data_atualizacao: firebase.firestore.FieldValue.serverTimestamp(),
+        usu_id_responsavel: ehPrimeiroAdmin ? null : (usuarioLogadoDocId || null)
+      });
+
+      if (funcoesSelecionadas.length) {
+        const batch = db.batch();
+        funcoesSelecionadas.forEach(funId => {
+          const ref = usuarioFuncaoRef.doc();
+          batch.set(ref, {
+            usufun_usuario_id: novoUid,
+            usufun_funcao_id: funId,
+            usufun_responsavel_id: ehPrimeiroAdmin ? null : (usuarioLogadoDocId || null),
+            usufun_data_atualizacao: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        });
+        await batch.commit();
+      }
+
+      if (ehPrimeiroAdmin) {
+        ehPrimeiroAdmin = false;
+        adminCheck.disabled = false;
+        if (avisoArea) avisoArea.innerHTML = "";
+        usuarioLogadoDocId = novoUid;
+        sessionStorage.setItem('usuarioLogado', JSON.stringify({ docId: novoUid, email: email, admin: true }));
+      }
+
+      mostrarStatus(uid ? "Usuário incluído! Senha padrão: 123456" : "Usuário incluído (sem e-mail, sem acesso ao sistema).", "success");
+      sairModoEdicao();
+      nomeInput.focus();
+      await carregarUsuarios();
+    }
+  } catch (err) {
+    const msgs = {
+      "auth/email-already-in-use": "Este e-mail já está cadastrado.",
+      "auth/invalid-email": "E-mail inválido.",
+      "auth/weak-password": "Senha padrão rejeitada pelo Firebase.",
+      "permission-denied": "Sem permissão para gravar no Firestore."
+    };
+    mostrarStatus("Erro: " + (msgs[err.code] || err.message), "error");
+  } finally {
+    salvarBtn.disabled = false;
+    salvarBtn.textContent = editandoId ? "Salvar" : "Incluir";
+  }
+}
+
+// ===== Edição: carrega funções vinculadas =====
+async function iniciarEdicao(d) {
+  editandoId = d.id;
+  nomeInput.value = d.nome;
+  emailInput.value = d.email;
+  emailInput.disabled = !!d.email;
+  whatsappInput.value = d.whats;
+  limparBuscaIgreja();
+  igrejaSelect.value = d.igreja || "";
+  adminCheck.checked = d.admin === "1";
+  atualizarObrigatorioEmail();
+  nomeCount.textContent = d.nome.length;
+  emailCount.textContent = d.email.length;
+  salvarBtn.textContent = "Salvar";
+  cancelarBtn.style.display = "inline-block";
+  mostrarStatus(`Editando: ${d.nome}`, "info");
+
+  try {
+    if (!funcaoBox.querySelector('input[type="checkbox"]')) {
+      await carregarFuncoes();
+    }
+
+    const vinculosSnap = await usuarioFuncaoRef
+      .where("usufun_usuario_id", "==", d.id)
+      .get();
+    const funIds = [];
+    vinculosSnap.forEach(v => funIds.push(v.data().usufun_funcao_id));
+    marcarFuncoes(funIds);
+
+    const texto = d.funcao || "";
+    const comCampo = [...funcaoBox.querySelectorAll(".funcao-secretario-input")].map(input => ({
+      input, cb: input.closest("label").querySelector('input[type="checkbox"]')
+    }));
+    // registro antigo com texto e sem função marcada: marca a primeira, como antes
+    if (texto && comCampo.length && !comCampo.some(c => c.cb.checked)) comCampo[0].cb.checked = true;
+    comCampo.forEach(({ input, cb }) => {
+      input.value = cb.checked ? texto : "";
+      input.style.display = cb.checked ? "inline-block" : "none";
+    });
+
+    atualizarContadorFuncoes();
+  } catch (err) {
+    console.error(err);
+    marcarFuncoes([]);
+  }
+}
+
+function sairModoEdicao() {
+  editandoId = null;
+  nomeInput.value = ""; emailInput.value = ""; whatsappInput.value = "";
+  limparBuscaIgreja();
+  igrejaSelect.value = "";
+  emailInput.disabled = false;
+  adminCheck.checked = false;
+  atualizarObrigatorioEmail();
+  nomeCount.textContent = "0"; emailCount.textContent = "0";
+  marcarFuncoes([]);
+  funcaoBox.querySelectorAll(".funcao-secretario-input").forEach(inp => {
+    inp.value = "";
+    inp.style.display = "none";
+  });
+  salvarBtn.textContent = "Incluir";
+  cancelarBtn.style.display = "none";
+}
+
+async function toggleAdmin(id, valor) {
+  const usuario = usuariosCarregados.find(u => u.id === id);
+  if (valor && !usuario?.email) {
+    const cb = tabelaBody.querySelector(`.admin-toggle[data-id="${CSS.escape(id)}"]`);
+    if (cb) cb.checked = false;
+    mostrarStatus("Para promover a admin, edite o usuário e informe o e-mail.", "error");
+    return;
+  }
+  try {
+    if (!usuarioLogadoDocId) usuarioLogadoDocId = await obterIdUsuarioLogado();
+    await usuariosRef.doc(id).update({
+      usu_admin: valor,
+      usu_data_atualizacao: firebase.firestore.FieldValue.serverTimestamp(),
+      usu_id_responsavel: usuarioLogadoDocId || null
+    });
+    mostrarStatus(valor ? "Promovido a admin." : "Admin removido.", "success");
+  } catch (err) {
+    mostrarStatus("Erro: " + err.message, "error");
+    const cb = tabelaBody.querySelector(`.admin-toggle[data-id="${CSS.escape(id)}"]`);
+    if (cb) cb.checked = !valor;
+  }
+}
+
+// ===== Excluir usuário + vínculos de função =====
+async function excluirUsuario(id, nome) {
+  if (!confirm(`Excluir o usuário "${nome}"?\n\nOs vínculos de função também serão excluídos.`)) return;
+  try {
+    const vinculosSnap = await usuarioFuncaoRef
+      .where("usufun_usuario_id", "==", id)
+      .get();
+
+    const batch = db.batch();
+    vinculosSnap.forEach(d => batch.delete(d.ref));
+    batch.delete(usuariosRef.doc(id));
+    await batch.commit();
+
+    mostrarStatus("Usuário excluído.", "success");
+    if (editandoId === id) sairModoEdicao();
+    await carregarUsuarios();
+  } catch (err) {
+    mostrarStatus("Erro ao excluir: " + err.message, "error");
+  }
+}
+
+salvarBtn.addEventListener("click", salvar);
+adminCheck.addEventListener("change", atualizarObrigatorioEmail);
+cancelarBtn.addEventListener("click", () => { sairModoEdicao(); mostrarStatus("Cancelado.", "info"); });
+nomeInput.addEventListener("input", () => nomeCount.textContent = nomeInput.value.length);
+emailInput.addEventListener("input", () => emailCount.textContent = emailInput.value.length);
+whatsappInput.addEventListener("input", () => {
+  whatsappInput.value = formatarWhatsapp(whatsappInput.value);
+});
+
+// ===== Inicialização =====
+async function inicializar() {
+  try {
+    const adminsSnap = await usuariosRef.limit(1).get();
+    if (adminsSnap.empty) {
+      ehPrimeiroAdmin = true;
+      if (avisoArea) {
+        avisoArea.innerHTML = `<div class="aviso-box">
+          ⚠️ <strong>Primeiro acesso ao sistema!</strong><br>
+          Nenhum usuário cadastrado. Você está criando o administrador principal.
+        </div>`;
+      }
+      adminCheck.checked = true;
+      adminCheck.disabled = true;
+      atualizarObrigatorioEmail();
+      await carregarIgrejas();
+      await carregarFuncoes();
+      return;
+    }
+
+    usuarioLogadoDocId = await obterIdUsuarioLogado();
+    await carregarIgrejas();
+    await carregarFuncoes();
+    await carregarUsuarios();
+
+  } catch (err) {
+    console.error(err);
+    mostrarStatus("Erro ao verificar usuários: " + err.message, "error");
+  }
+}
+
+inicializar();
+document.querySelectorAll("th .arrow").forEach(btn => {
+  btn.addEventListener("click", () => {
+    ordenacao = { coluna: btn.dataset.col, direcao: btn.dataset.dir };
+    renderizarUsuarios();
+  });
+});
+</script>
+</body>
+</html>

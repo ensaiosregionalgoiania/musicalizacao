@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Musicalização Infantil</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0!important;max-width:none!important;padding:0!important;font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:16px;color:#1c2733;background:#fff}
+h1{font-size:1.4rem;color:#123f6d;text-align:center}
+h2{font-size:1.05rem;color:#123f6d;border-bottom:2px solid #123f6d;padding-bottom:4px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.full{grid-column:1/-1}
+label,legend{display:block;font-size:.9rem;font-weight:600}
+input,textarea{display:block;width:100%;margin-top:4px;padding:9px;font:inherit;border:1px solid #9aa8b6;border-radius:6px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.op{display:inline-flex;gap:6px;align-items:center;margin:6px 18px 6px 0;font-weight:400}
+.op input{width:auto;margin:0}
+#ficha button{display:block;width:100%;margin:20px 0;padding:12px;background:#123f6d;color:#fff;border:0;border-radius:6px;font:600 1rem system-ui;cursor:pointer}
+@media(max-width:560px){.g{grid-template-columns:1fr}}
+@media print{button{display:none}body{font-size:11pt}fieldset{break-inside:avoid}}
+
+html,body{height:100%}
+body{display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#123f6d}
+header button,header span{color:#fff;background:transparent;border:1px solid #fff;border-radius:6px;padding:7px 12px;font:600 .85rem system-ui;cursor:pointer}
+header span{border:0}
+#menu button.ativo{background:#fff;color:#123f6d}
+[hidden]{display:none!important}
+#ficha{max-width:760px;width:100%;margin:0 auto;padding:16px}
+select{display:block;width:100%;margin-top:4px;padding:9px;font:inherit;border:1px solid #9aa8b6;border-radius:6px}
+iframe{flex:1;width:100%;border:0}
+dialog{border:0;border-radius:10px;width:min(340px,92vw);box-shadow:0 10px 40px #0006}
+dialog input{margin-bottom:10px}
+dialog button{padding:9px 16px;margin-right:8px}
+@media print{header{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <button type="button" id="btnLogin">Login</button>
+  <nav id="menu" hidden>
+    <button type="button" data-page="ficha" class="ativo">Ficha de Inscrição</button>
+    <button type="button" data-page="cidade.html">Cidade</button>
+    <button type="button" data-page="setor.html">Setor</button>
+    <button type="button" data-page="igreja.html">Igreja</button>
+    <button type="button" data-page="usuario.html">Usuário</button>
+  </nav>
+</header>
+<main id="ficha"><form id="form">
+<h1>Ficha de Inscrição – Musicalização Infantil</h1>
+<p>Relação de dados e informações para o cadastro da criança.</p>
+<section><h2>1. Dados da inscrição</h2><div class="g"><label>Data e horário da inscrição<input id="agora" readonly></label><label class="">E-mail para contato<input name="E-mail para contato" type="email"></label></div></section><section><h2>2. Dados da criança</h2><div class="g"><label class="full">Nome completo da criança<input name="Nome completo da criança" required type="text"></label><label class="">Data de nascimento<input name="Data de nascimento" required type="date"></label><label class="">Idade<input name="Idade" type="number"></label><label class="full">Comum Congregação<select id="comum" name="Comum Congregação" required><option value="">Selecione...</option></select></label></div></section><section><h2>3. Dados dos pais ou responsáveis</h2><div class="g"><label class="full">Nome completo da mãe ou responsável<input name="Nome completo da mãe ou responsável" required type="text"></label><label class="full">Nome completo do pai ou responsável<input name="Nome completo do pai ou responsável" type="text"></label><label class="">Celular da mãe ou responsável<input name="Celular da mãe ou responsável" required type="tel"></label><label class="">Celular do pai ou responsável<input name="Celular do pai ou responsável" type="tel"></label><label class="">E-mail da mãe<input name="E-mail da mãe" type="email"></label><label class="">E-mail do pai<input name="E-mail do pai" type="email"></label></div></section><section><h2>4. Endereço residencial</h2><div class="g"><label class="full">Rua ou avenida<input name="Rua ou avenida" type="text"></label><label class="">Número<input name="Número" type="text"></label><label class="">Quadra e lote (se houver)<input name="Quadra e lote (se houver)" type="text"></label><label class="">Bairro<input name="Bairro" type="text"></label><label class="">Cidade<input name="Cidade" type="text"></label><label class="">CEP<input name="CEP" type="text"></label><label class="">Complemento (casa, apartamento, bloco etc.)<input name="Complemento (casa, apartamento, bloco etc.)" type="text"></label></div></section><section><h2>5. Saúde e desenvolvimento da criança</h2><div class="g"><fieldset class="full"><legend>A criança possui algum problema de saúde ou transtorno do neurodesenvolvimento?</legend><label class="op"><input type="radio" name="A criança possui algum problema de saúde ou transtorno do neurodesenvolvimento?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="A criança possui algum problema de saúde ou transtorno do neurodesenvolvimento?" value="Não" required> Não</label><label>Se sim, especificar<textarea name="Se sim, especificar" rows="2"></textarea></label></fieldset><fieldset class="full"><legend>A criança realiza algum acompanhamento especializado?</legend><label class="op"><input type="radio" name="A criança realiza algum acompanhamento especializado?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="A criança realiza algum acompanhamento especializado?" value="Não" required> Não</label><label>Se sim, qual acompanhamento<textarea name="Se sim, qual acompanhamento" rows="2"></textarea></label></fieldset><fieldset class="full"><legend>A criança já tomou ou toma algum medicamento controlado?</legend><label class="op"><input type="radio" name="A criança já tomou ou toma algum medicamento controlado?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="A criança já tomou ou toma algum medicamento controlado?" value="Não" required> Não</label><label>Se sim, especificar<textarea name="Se sim, especificar" rows="2"></textarea></label></fieldset><fieldset class="full"><legend>A criança é alérgica a algum alimento?</legend><label class="op"><input type="radio" name="A criança é alérgica a algum alimento?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="A criança é alérgica a algum alimento?" value="Não" required> Não</label><label>Se sim, qual alimento<textarea name="Se sim, qual alimento" rows="2"></textarea></label></fieldset></div></section><section><h2>6. Autorizações e ciência dos responsáveis</h2><div class="g"><fieldset class="full"><legend>Declara estar ciente das informações e orientações apresentadas no formulário?</legend><label class="op"><input type="radio" name="Declara estar ciente das informações e orientações apresentadas no formulário?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="Declara estar ciente das informações e orientações apresentadas no formulário?" value="Não" required> Não</label></fieldset><fieldset class="full"><legend>Autoriza a equipe pedagógica a utilizar imagens da criança?</legend><label class="op"><input type="radio" name="Autoriza a equipe pedagógica a utilizar imagens da criança?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="Autoriza a equipe pedagógica a utilizar imagens da criança?" value="Não" required> Não</label></fieldset><fieldset class="full"><legend>Está ciente de que a equipe pedagógica não divulgará nem publicará essas imagens em redes sociais?</legend><label class="op"><input type="radio" name="Está ciente de que a equipe pedagógica não divulgará nem publicará essas imagens em redes sociais?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="Está ciente de que a equipe pedagógica não divulgará nem publicará essas imagens em redes sociais?" value="Não" required> Não</label></fieldset><fieldset class="full"><legend>Autoriza o tratamento dos dados pessoais, conforme a Lei Geral de Proteção de Dados (LGPD – Lei nº 13.709/2018)?</legend><label class="op"><input type="radio" name="Autoriza o tratamento dos dados pessoais, conforme a Lei Geral de Proteção de Dados (LGPD – Lei nº 13.709/2018)?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="Autoriza o tratamento dos dados pessoais, conforme a Lei Geral de Proteção de Dados (LGPD – Lei nº 13.709/2018)?" value="Não" required> Não</label></fieldset></div></section><section><h2>7. Informações importantes sobre a inscrição</h2><div class="g"><fieldset class="full"><legend>Está ciente de que serão efetivadas as 30 primeiras inscrições realizadas?</legend><label class="op"><input type="radio" name="Está ciente de que serão efetivadas as 30 primeiras inscrições realizadas?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="Está ciente de que serão efetivadas as 30 primeiras inscrições realizadas?" value="Não" required> Não</label></fieldset><fieldset class="full"><legend>Está ciente de que as demais inscrições serão inseridas no cadastro de reserva?</legend><label class="op"><input type="radio" name="Está ciente de que as demais inscrições serão inseridas no cadastro de reserva?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="Está ciente de que as demais inscrições serão inseridas no cadastro de reserva?" value="Não" required> Não</label></fieldset><fieldset class="full"><legend>Está ciente de que as crianças do cadastro de reserva poderão ser chamadas caso surja uma nova turma ou ocorra desistência de alguma vaga?</legend><label class="op"><input type="radio" name="Está ciente de que as crianças do cadastro de reserva poderão ser chamadas caso surja uma nova turma ou ocorra desistência de alguma vaga?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="Está ciente de que as crianças do cadastro de reserva poderão ser chamadas caso surja uma nova turma ou ocorra desistência de alguma vaga?" value="Não" required> Não</label></fieldset><fieldset class="full"><legend>Está ciente de que a confirmação da inscrição será feita por contato telefônico, no número informado no formulário?</legend><label class="op"><input type="radio" name="Está ciente de que a confirmação da inscrição será feita por contato telefônico, no número informado no formulário?" value="Sim" required> Sim</label><label class="op"><input type="radio" name="Está ciente de que a confirmação da inscrição será feita por contato telefônico, no número informado no formulário?" value="Não" required> Não</label></fieldset></div></section>
+<p><small>Os dados serão mantidos em sigilo e descartados ao final do ano letivo. A equipe pedagógica não divulgará nem publicará imagens das crianças em redes sociais.</small></p>
+
+<p id="msg" role="status"></p>
+<button type="submit" id="enviar">Enviar inscrição</button>
+</form></main>
+<iframe id="quadro" title="Cadastros" hidden></iframe>
+<dialog id="dlg"><form id="formLogin">
+  <h2 id="tituloDlg">Login</h2>
+  <div id="camposLogin"><label>E-mail<input type="email" id="email"></label><label>Senha<input type="password" id="senha"></label></div>
+  <label id="campoNova" hidden>Nova senha (mínimo 6 caracteres)<input type="password" id="nova" minlength="6"></label>
+  <p id="erro" role="alert"></p>
+  <button type="submit">Entrar</button><button type="button" id="fechar">Cancelar</button>
+</form></dialog>
+<span hidden><button id="logoutBtn" type="button"></button></span>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

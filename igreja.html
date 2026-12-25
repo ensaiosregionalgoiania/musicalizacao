@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerenciar Igrejas - Musicalização Infantil</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #fff; margin: 0; padding: 20px; color: #1a202c;
+    }
+    .container { max-width: 1000px; margin: 0 auto; }
+    h1 { margin: 0 0 24px; font-size: 22px; color: #2d3748; display: flex; align-items: center; gap: 10px; }
+    h1::before { content: "⛪"; font-size: 26px; }
+    .form-row { display: flex; gap: 14px; margin-bottom: 8px; flex-wrap: wrap; align-items: flex-end; }
+    .form-field { flex: 1; min-width: 180px; display: flex; flex-direction: column; }
+    .form-field label {
+      display: block; font-size: 13px; font-weight: 600;
+      color: #4a5568; margin-bottom: 4px;
+    }
+    input[type="text"], select {
+      width: 100%; padding: 12px 14px; border: 1px solid #cbd5e0;
+      border-radius: 8px; font-size: 15px; transition: border-color 0.2s;
+      background: #fff;
+    }
+    input[type="text"]:focus, select:focus {
+      outline: none; border-color: #4299e1;
+      box-shadow: 0 0 0 3px rgba(66,153,225,0.15);
+    }
+    button {
+      padding: 12px 20px; border: none; border-radius: 8px;
+      font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+      white-space: nowrap;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #4299e1; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #3182ce; }
+    .btn-secondary { background: #e2e8f0; color: #4a5568; }
+    .btn-secondary:hover:not(:disabled) { background: #cbd5e0; }
+    .btn-danger { background: #f56565; color: #fff; padding: 8px 14px; font-size: 13px; }
+    .btn-danger:hover:not(:disabled) { background: #e53e3e; }
+    .btn-edit { background: #ed8936; color: #fff; padding: 8px 14px; font-size: 13px; }
+    .btn-edit:hover:not(:disabled) { background: #dd6b20; }
+    .btn-cancel { background: #a0aec0; color: #fff; }
+    .btn-cancel:hover:not(:disabled) { background: #718096; }
+    .btn-row { display: flex; gap: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid #e2e8f0; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: #718096; font-weight: 600; }
+    td { font-size: 15px; }
+    .actions { display: flex; gap: 6px; justify-content: flex-end; }
+    .empty-state { text-align: center; padding: 40px 20px; color: #a0aec0; font-size: 15px; }
+    .status { padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; display: none; }
+    .status.success { display: block; background: #c6f6d5; color: #22543d; }
+    .status.error { display: block; background: #fed7d7; color: #742a2a; }
+    .status.info { display: block; background: #bee3f8; color: #2a4365; }
+    .char-counter { font-size: 12px; color: #a0aec0; text-align: right; margin-top: 2px; margin-bottom: 8px; }
+
+th .sortable { cursor: default; }
+th .sort-arrows { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
+th .arrow {
+  padding: 0 4px; font-size: 10px; line-height: 1;
+  background: transparent; color: #a0aec0; border: none; cursor: pointer;
+  font-family: inherit; text-transform: none; letter-spacing: 0;
+}
+th .arrow:hover { color: #4299e1; }
+th .arrow.active { color: #2d3748; font-weight: 700; }    
+  
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Gerenciar Igrejas</h1>
+
+    <div id="status" class="status"></div>
+
+    <div class="form-row">
+      <div class="form-field">
+        <label for="nomeInput">Nome da Igreja *</label>
+        <input type="text" id="nomeInput" placeholder="Nome da igreja (máx. 50 caracteres)" maxlength="50">
+      </div>
+      <div class="form-field">
+        <label for="localizacaoInput">Localização</label>
+        <input type="text" id="localizacaoInput" placeholder="Endereço Google Maps (máx. 50 caracteres)" maxlength="50">
+      </div>
+      <div class="form-field">
+        <label for="cidadeSelect">Cidade *</label>
+        <select id="cidadeSelect">
+          <option value="">Carregando cidades...</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="setorSelect">Setor *</label>
+        <select id="setorSelect">
+          <option value="">Carregando setores...</option>
+        </select>
+      </div>
+      <div class="btn-row">
+        <button id="salvarBtn" class="btn-primary">Incluir</button>
+        <button id="cancelarBtn" class="btn-cancel" style="display:none;">Cancelar</button>
+      </div>
+    </div>
+    <div class="char-counter">
+      Nome: <span id="charCount">0</span>/50 &nbsp;|&nbsp;
+      Localização: <span id="localizacaoCharCount">0</span>/50
+    </div>
+
+    <table>
+<thead>
+  <tr>
+    <th>
+      <span class="sortable">Igreja</span>
+      <span class="sort-arrows">
+        <button type="button" class="arrow" data-col="igreja" data-dir="asc" title="Crescente">▲</button>
+        <button type="button" class="arrow" data-col="igreja" data-dir="desc" title="Decrescente">▼</button>
+      </span>
+    </th>
+<th>
+  <span class="sortable">Localização</span>
+  <span class="sort-arrows">
+    <button type="button" class="arrow" data-col="localizacao" data-dir="asc" title="Crescente">▲</button>
+    <button type="button" class="arrow" data-col="localizacao" data-dir="desc" title="Decrescente">▼</button>
+  </span>
+</th>    <th>
+      <span class="sortable">Cidade</span>
+      <span class="sort-arrows">
+        <button type="button" class="arrow" data-col="cidade" data-dir="asc" title="Crescente">▲</button>
+        <button type="button" class="arrow" data-col="cidade" data-dir="desc" title="Decrescente">▼</button>
+      </span>
+    </th>
+    <th>
+      <span class="sortable">Setor</span>
+      <span class="sort-arrows">
+        <button type="button" class="arrow" data-col="setor" data-dir="asc" title="Crescente">▲</button>
+        <button type="button" class="arrow" data-col="setor" data-dir="desc" title="Decrescente">▼</button>
+      </span>
+    </th>
+    <th style="text-align:right;">Ações</th>
+  </tr>
+</thead>
+      <tbody id="tabelaBody">
+        <tr><td colspan="5" class="empty-state">Carregando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script src="firebase-config.js"></script>
+  <script>
+
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const igrejasRef = db.collection("igreja");
+    const setoresRef = db.collection("setor");
+    const cidadesRef = db.collection("cidade");
+
+    let editandoId = null;
+    let setoresCache = {}; // { id: { nome, cidadeId, cidadeNome } }
+    let cidadesCache = {}; // { id: nome }
+let ordenacao = { coluna: "igreja", direcao: "asc" };
+let igrejasCarregadas = [];
+    const cidadeSelect       = document.getElementById("cidadeSelect");
+    const setorSelect        = document.getElementById("setorSelect");
+    const nomeInput          = document.getElementById("nomeInput");
+    const localizacaoInput   = document.getElementById("localizacaoInput");
+    const salvarBtn          = document.getElementById("salvarBtn");
+    const cancelarBtn        = document.getElementById("cancelarBtn");
+    const tabelaBody         = document.getElementById("tabelaBody");
+    const statusEl           = document.getElementById("status");
+    const charCount          = document.getElementById("charCount");
+    const localizacaoCharCount = document.getElementById("localizacaoCharCount");
+
+    function mostrarStatus(msg, tipo = "info") {
+      statusEl.textContent = msg;
+      statusEl.className = `status ${tipo}`;
+      if (tipo !== "error") setTimeout(() => { statusEl.className = "status"; }, 4000);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function validar(nome, localizacao, cidadeId, setorId) {
+      const n = nome.trim();
+      const l = localizacao.trim();
+      if (!cidadeId) return "Selecione a cidade.";
+      if (!setorId) return "Selecione o setor.";
+      if (!n) return "O nome da igreja não pode estar vazio.";
+      if (n.length > 50) return "O nome deve ter no máximo 50 caracteres.";
+      if (l.length > 50) return "A localização deve ter no máximo 50 caracteres.";
+      return null;
+    }
+
+    // ===== Obter o docId do usuário logado (responsável) =====
+    async function obterDocIdResponsavel() {
+      try {
+        const sessao = sessionStorage.getItem('usuarioLogado');
+        if (sessao) {
+          const dados = JSON.parse(sessao);
+          if (dados.docId) return dados.docId;
+        }
+      } catch (e) { /* ignora */ }
+
+      try {
+        const sessao = localStorage.getItem('usuarioLogado');
+        if (sessao) {
+          const dados = JSON.parse(sessao);
+          if (dados.docId) return dados.docId;
+        }
+      } catch (e) { /* ignora */ }
+
+      const user = auth.currentUser;
+      if (!user || !user.email) return null;
+
+      const snap = await db.collection("usuario")
+        .where("usu_email", "==", user.email)
+        .limit(1)
+        .get();
+
+      return snap.empty ? null : snap.docs[0].id;
+    }
+
+    // ===== Carregar cidades no select e no cache =====
+    async function carregarCidades() {
+      try {
+        const snap = await cidadesRef.orderBy("cid_nome").get();
+        cidadesCache = {};
+        let options = '<option value="">Selecione a cidade...</option>';
+        snap.forEach(d => {
+          const c = d.data();
+          cidadesCache[d.id] = c.cid_nome || "";
+          options += `<option value="${escapeHtml(d.id)}">${escapeHtml(c.cid_nome || "")}</option>`;
+        });
+        cidadeSelect.innerHTML = options;
+
+        if (editandoId) {
+          const docSnap = await igrejasRef.doc(editandoId).get();
+          if (docSnap.exists && docSnap.data().igr_cid_id) {
+            cidadeSelect.value = docSnap.data().igr_cid_id;
+          }
+        }
+      } catch (err) {
+        console.error("Erro ao carregar cidades:", err);
+        cidadeSelect.innerHTML = '<option value="">Erro ao carregar cidades</option>';
+        mostrarStatus("Erro ao carregar cidades: " + err.message, "error");
+      }
+    }
+
+    // ===== Carregar setores no select =====
+    async function carregarSetores() {
+      try {
+        const snap = await setoresRef.orderBy("set_nome").get();
+        setoresCache = {};
+        let options = '<option value="">Selecione o setor...</option>';
+        snap.forEach(d => {
+          const s = d.data();
+          const cidadeNome = cidadesCache[s.set_cid_id] || "(cidade?)";
+          setoresCache[d.id] = { nome: s.set_nome || "", cidadeId: s.set_cid_id || "", cidadeNome };
+          const label = `${s.set_nome || ""} — ${cidadeNome}`;
+          options += `<option value="${escapeHtml(d.id)}">${escapeHtml(label)}</option>`;
+        });
+        setorSelect.innerHTML = options;
+
+        if (editandoId) {
+          const docSnap = await igrejasRef.doc(editandoId).get();
+          if (docSnap.exists) {
+            const igreja = docSnap.data();
+            if (igreja.igr_set_id) setorSelect.value = igreja.igr_set_id;
+          }
+        }
+      } catch (err) {
+        console.error(err);
+        setorSelect.innerHTML = '<option value="">Erro ao carregar setores</option>';
+        mostrarStatus("Erro ao carregar setores: " + err.message, "error");
+      }
+    }
+
+async function carregarIgrejas() {
+  tabelaBody.innerHTML = '<tr><td colspan="5" class="empty-state">Carregando...</td></tr>';
+  try {
+    const snap = await igrejasRef.get(); // ordenação no cliente
+    igrejasCarregadas = [];
+    snap.forEach(docSnap => {
+      const data = docSnap.data();
+      const setor = setoresCache[data.igr_set_id];
+      const setorLabel = setor
+        ? `${setor.nome} (${setor.cidadeNome})`
+        : "(setor não encontrado)";
+      const cidadeNome = cidadesCache[data.igr_cid_id] || "(cidade não encontrada)";
+
+      igrejasCarregadas.push({
+        id: docSnap.id,
+        nome: data.igr_nome ?? "",
+        localizacao: data.igr_localizacao ?? "",
+        cidadeId: data.igr_cid_id ?? "",
+        cidadeNome,
+        setorId: data.igr_set_id ?? "",
+        setorLabel
+      });
+    });
+    renderizarIgrejas();
+  } catch (err) {
+    console.error(err);
+    tabelaBody.innerHTML = '<tr><td colspan="5" class="empty-state">Erro ao carregar dados.</td></tr>';
+    mostrarStatus("Erro ao carregar igrejas: " + err.message, "error");
+  }
+}
+
+function renderizarIgrejas() {
+  if (!igrejasCarregadas.length) {
+    tabelaBody.innerHTML = '<tr><td colspan="5" class="empty-state">Nenhuma igreja cadastrada.</td></tr>';
+    atualizarSetas();
+    return;
+  }
+
+  const { coluna, direcao } = ordenacao;
+  const fator = direcao === "asc" ? 1 : -1;
+
+  const lista = [...igrejasCarregadas].sort((a, b) => {
+    switch (coluna) {
+    case "localizacao":
+      // vazias vão para o fim no crescente; no decrescente, invertem junto com o fator
+      return (a.localizacao || "").localeCompare(b.localizacao || "", "pt-BR") * fator;
+
+      case "cidade":
+        return (a.cidadeNome || "").localeCompare(b.cidadeNome || "", "pt-BR") * fator;
+      case "setor":
+        return (a.setorLabel || "").localeCompare(b.setorLabel || "", "pt-BR") * fator;
+      case "igreja":
+      default:
+        return (a.nome || "").localeCompare(b.nome || "", "pt-BR") * fator;
+    }
+  });
+
+  let html = "";
+  lista.forEach(ig => {
+    const locCell = ig.localizacao ? escapeHtml(ig.localizacao) : "-ok";
+    html += `
+      <tr>
+        <td>${escapeHtml(ig.nome)}</td>
+        <td>${locCell}</td>
+        <td>${escapeHtml(ig.cidadeNome)}</td>
+        <td>${escapeHtml(ig.setorLabel)}</td>
+        <td>
+          <div class="actions">
+            <button class="btn-edit"
+              data-id="${escapeHtml(ig.id)}"
+              data-nome="${escapeHtml(ig.nome)}"
+              data-localizacao="${escapeHtml(ig.localizacao)}"
+              data-setor="${escapeHtml(ig.setorId)}"
+              data-cidade="${escapeHtml(ig.cidadeId)}">Editar</button>
+            <button class="btn-danger"
+              data-id="${escapeHtml(ig.id)}"
+              data-nome="${escapeHtml(ig.nome)}">Excluir</button>
+          </div>
+        </td>
+      </tr>`;
+  });
+  tabelaBody.innerHTML = html;
+
+  tabelaBody.querySelectorAll(".btn-edit").forEach(btn => {
+    btn.addEventListener("click", () => iniciarEdicao(
+      btn.dataset.id, btn.dataset.nome, btn.dataset.localizacao,
+      btn.dataset.setor, btn.dataset.cidade
+    ));
+  });
+  tabelaBody.querySelectorAll(".btn-danger").forEach(btn => {
+    btn.addEventListener("click", () => excluirIgreja(btn.dataset.id, btn.dataset.nome));
+  });
+
+  atualizarSetas();
+}
+
+function atualizarSetas() {
+  document.querySelectorAll("th .arrow").forEach(btn => {
+    const ativo = btn.dataset.col === ordenacao.coluna && btn.dataset.dir === ordenacao.direcao;
+    btn.classList.toggle("active", ativo);
+  });
+}
+
+    // ===== Incluir ou alterar =====
+    async function salvar() {
+      const nome = nomeInput.value.trim();
+      const localizacao = localizacaoInput.value.trim();
+      const cidadeId = cidadeSelect.value;
+      const setorId = setorSelect.value;
+      const erro = validar(nome, localizacao, cidadeId, setorId);
+      if (erro) { mostrarStatus(erro, "error"); return; }
+
+      salvarBtn.disabled = true;
+      salvarBtn.textContent = editandoId ? "Salvando..." : "Incluindo...";
+
+      try {
+        const docIdResponsavel = await obterDocIdResponsavel();
+
+        if (editandoId) {
+          await igrejasRef.doc(editandoId).update({
+            igr_nome: nome,
+            igr_localizacao: localizacao,
+            igr_cid_id: cidadeId,
+            igr_set_id: setorId,
+            igr_data_atualizacao: firebase.firestore.FieldValue.serverTimestamp(),
+            igr_usu_id: docIdResponsavel
+          });
+          mostrarStatus("Igreja alterada com sucesso.", "success");
+          sairModoEdicao();
+        } else {
+          const docRef = await igrejasRef.add({
+            igr_nome: nome,
+            igr_localizacao: localizacao,
+            igr_cid_id: cidadeId,
+            igr_set_id: setorId,
+            igr_data_atualizacao: firebase.firestore.FieldValue.serverTimestamp(),
+            igr_usu_id: docIdResponsavel
+          });
+          mostrarStatus(`Igreja incluída com sucesso. ID: ${docRef.id}`, "success");
+        }
+        nomeInput.value = "";
+        localizacaoInput.value = "";
+        cidadeSelect.value = "";
+        setorSelect.value = "";
+        charCount.textContent = "0";
+        localizacaoCharCount.textContent = "0";
+        await carregarIgrejas();
+      } catch (err) {
+        console.error(err);
+        mostrarStatus("Erro ao salvar: " + err.message, "error");
+      } finally {
+        salvarBtn.disabled = false;
+        salvarBtn.textContent = editandoId ? "Salvar" : "Incluir";
+      }
+    }
+
+    // ===== Entrar em modo de edição =====
+    function iniciarEdicao(id, nomeAtual, localizacaoAtual, setorId, cidadeId) {
+      editandoId = id;
+      nomeInput.value = nomeAtual;
+      localizacaoInput.value = localizacaoAtual || "";
+      cidadeSelect.value = cidadeId || "";
+      setorSelect.value = setorId || "";
+      charCount.textContent = nomeAtual.length;
+      localizacaoCharCount.textContent = (localizacaoAtual || "").length;
+      salvarBtn.textContent = "Salvar";
+      cancelarBtn.style.display = "inline-block";
+      nomeInput.focus();
+      mostrarStatus(`Editando igreja: ${nomeAtual}`, "info");
+    }
+
+    function sairModoEdicao() {
+      editandoId = null;
+      nomeInput.value = "";
+      localizacaoInput.value = "";
+      cidadeSelect.value = "";
+      setorSelect.value = "";
+      charCount.textContent = "0";
+      localizacaoCharCount.textContent = "0";
+      salvarBtn.textContent = "Incluir";
+      cancelarBtn.style.display = "none";
+    }
+
+    // ===== Excluir =====
+    async function excluirIgreja(id, nome) {
+      if (!confirm(`Tem certeza que deseja excluir a igreja "${nome}"?\n\nATENÇÃO: se houver ensaios ou outros registros referenciando esta igreja, a referência ficará quebrada.`)) {
+        return;
+      }
+      try {
+        await igrejasRef.doc(id).delete();
+        mostrarStatus("Igreja excluída com sucesso.", "success");
+        if (editandoId === id) sairModoEdicao();
+        await carregarIgrejas();
+      } catch (err) {
+        console.error(err);
+        mostrarStatus("Erro ao excluir: " + err.message, "error");
+      }
+    }
+
+    // ===== Eventos =====
+    salvarBtn.addEventListener("click", salvar);
+    cancelarBtn.addEventListener("click", () => {
+      sairModoEdicao();
+      mostrarStatus("Edição cancelada.", "info");
+    });
+    nomeInput.addEventListener("input", () => {
+      charCount.textContent = nomeInput.value.length;
+    });
+    localizacaoInput.addEventListener("input", () => {
+      localizacaoCharCount.textContent = localizacaoInput.value.length;
+    });
+    nomeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") salvar();
+    });
+    localizacaoInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") salvar();
+    });
+
+    // ===== Inicialização protegida =====
+    auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        await carregarCidades();
+        await carregarSetores();
+        await carregarIgrejas();
+      } else {
+        tabelaBody.innerHTML = '<tr><td colspan="5" class="empty-state">Sessão expirada. Faça login novamente.</td></tr>';
+      }
+    });
+
+document.querySelectorAll("th .arrow").forEach(btn => {
+  btn.addEventListener("click", () => {
+    ordenacao = { coluna: btn.dataset.col, direcao: btn.dataset.dir };
+    renderizarIgrejas();
+  });
+});    
+
+</script>
+</body>
+</html>
