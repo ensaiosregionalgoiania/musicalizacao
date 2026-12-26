@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-br"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Importar dados</title></head>
+<body style="font-family:system-ui;max-width:420px;margin:auto;padding:16px">
+<h2>Importar cidade, setor, igreja e função</h2>
+<p>Sistema antigo (Agenda)<br><input id="e1" type="email" placeholder="e-mail"> <input id="s1" type="password" placeholder="senha"></p>
+<p>Sistema novo (administrador)<br><input id="e2" type="email" placeholder="e-mail"> <input id="s2" type="password" placeholder="senha"></p>
+<button id="b">Importar</button><pre id="log"></pre>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const antigoConfig = {
+            apiKey: "AIzaSyDbs_UqBP8Ny3-bfjSjCC3KgH0SqrT6Xx0",
+            authDomain: "agendamusical.firebaseapp.com",
+            projectId: "agendamusical",
+            storageBucket: "agendamusical.firebasestorage.app",
+            messagingSenderId: "520688333374",
+            appId: "1:520688333374:web:0d1e8b4623519ec568d76f",
+            measurementId: "G-CZ90WP8FZC"
+        };
+const antigo = firebase.initializeApp(antigoConfig, 'antigo'), novo = firebase.initializeApp(firebaseConfig, 'novo');
+const $ = id => document.getElementById(id), log = t => $('log').textContent += t + '\n';
+$('b').onclick = async () => {
+  $('b').disabled = true;
+  let etapa = 'entrar nas contas';
+  $('log').textContent = '';
+  try {
+    await antigo.auth().signInWithEmailAndPassword($('e1').value, $('s1').value);
+    await novo.auth().signInWithEmailAndPassword($('e2').value, $('s2').value);
+    // confere o administrador no banco novo antes de copiar
+    const uid = novo.auth().currentUser.uid;
+    log('UID no sistema novo: ' + uid);
+    etapa = 'ler o seu documento em usuario (verifique se as regras foram publicadas)';
+    const eu = await novo.firestore().collection('usuario').doc(uid).get();
+    if (!eu.exists) throw new Error('não existe documento usuario/' + uid);
+    if (eu.data().usu_admin !== true) throw new Error('o campo usu_admin precisa ser booleano true. Está: ' + JSON.stringify(eu.data().usu_admin));
+    log('Administrador conferido.');
+    for (const nome of ['cidade', 'setor', 'igreja', 'funcao']) {
+      etapa = 'ler ' + nome + ' no banco antigo';
+      const snap = await antigo.firestore().collection(nome).get();
+      etapa = 'gravar ' + nome + ' no banco novo';
+      for (const d of snap.docs) await novo.firestore().collection(nome).doc(d.id).set(d.data()); // mantém os mesmos IDs
+      log(nome + ': ' + snap.size + ' registro(s)');
+    }
+    log('Concluído.');
+  } catch (e) { log('Erro ao ' + etapa + ': ' + e.message); }
+  $('b').disabled = false;
+};
+</script></body></html>

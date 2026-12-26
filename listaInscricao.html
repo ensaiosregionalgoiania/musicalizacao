@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lista de Inscrições - Musicalização Infantil</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;margin:0 auto;max-width:900px;padding:16px;color:#1c2733;background:#fff}
+h1{font-size:1.3rem;color:#123f6d}
+.rolagem{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #dde3ea}
+button{background:none;border:0;color:#1565c0;text-decoration:underline;cursor:pointer;font:inherit;padding:4px 0}
+th{white-space:nowrap}
+.seta{text-decoration:none;font-size:.7rem;color:#9aa8b6;padding:2px 3px}
+.seta.ativa{color:#123f6d;font-size:.85rem}
+dialog{width:min(560px,94vw);max-height:88vh;border:0;border-radius:10px;box-shadow:0 10px 40px #0006}
+dt{font-weight:600;font-size:.82rem;color:#55677a;margin-top:10px}
+dd{margin:2px 0 0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>Lista de Inscrições</h1>
+<p id="status" role="status">Carregando...</p>
+<div class="rolagem"><table>
+  <thead><tr><th data-col="n">Nº</th><th data-col="data">Data da inscrição</th><th data-col="nome">Nome da criança</th><th data-col="igreja">Igreja</th><th data-col="idade">Idade</th><th></th></tr></thead>
+  <tbody id="corpo"></tbody>
+</table></div>
+<dialog id="popup"><h2 id="titulo"></h2><dl id="dados"></dl><button type="button" onclick="popup.close()">Fechar</button></dialog>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const $ = id => document.getElementById(id);
+const ROTULOS = {
+  ins_email_contato: 'E-mail para contato', ins_nome_crianca: 'Nome da criança', ins_data_nascimento: 'Data de nascimento', ins_idade: 'Idade',
+  ins_nome_mae: 'Mãe ou responsável', ins_celular_mae: 'Celular da mãe', ins_email_mae: 'E-mail da mãe',
+  ins_nome_pai: 'Pai ou responsável', ins_celular_pai: 'Celular do pai', ins_email_pai: 'E-mail do pai',
+  ins_cep: 'CEP', ins_endereco: 'Rua ou avenida', ins_numero: 'Número', ins_quadra_lote: 'Quadra e lote', ins_bairro: 'Bairro', ins_cidade: 'Cidade', ins_complemento: 'Complemento',
+  ins_problema_saude: 'Problema de saúde ou transtorno', ins_problema_saude_descricao: 'Qual',
+  ins_acompanhamento: 'Acompanhamento especializado', ins_acompanhamento_descricao: 'Qual',
+  ins_medicamento_controlado: 'Medicamento controlado', ins_medicamento_controlado_descricao: 'Qual',
+  ins_alergia_medicamento: 'Alergia a alimento', ins_alergia_medicamento_descricao: 'Qual',
+  ins_autoriza_imagem: 'Autoriza uso de imagem', ins_autoriza_tratamento_dados: 'Autoriza tratamento de dados (LGPD)'
+};
+const dataHora = t => t ? t.toDate().toLocaleString('pt-BR') : 'Parcial (não enviada)';
+const dataBr = v => v ? v.split('-').reverse().join('/') : '';
+function el(tag, texto) { const e = document.createElement(tag); e.textContent = texto; return e; }
+
+function abrir(d, igreja) {
+  $('titulo').textContent = d.ins_nome_crianca;
+  const itens = [['Data da inscrição', dataHora(d.ins_data_inscricao)], ['Comum Congregação', igreja]];
+  Object.entries(ROTULOS).forEach(([c, rotulo]) => itens.push([rotulo, c === 'ins_data_nascimento' ? dataBr(d[c]) : d[c]]));
+  $('dados').replaceChildren(...itens.flatMap(([r, v]) => [el('dt', r), el('dd', v === 0 || v ? v : '-')]));
+  $('popup').showModal();
+}
+
+// ----- Ordenação por qualquer coluna (vazios sempre no fim) -----
+let linhas = [], ordem = { col: 'n', sentido: 1 };
+function ordenar() {
+  const { col, sentido } = ordem;
+  linhas.sort((a, b) => {
+    const x = a[col], y = b[col];
+    if (x === null || y === null) return (x === null) - (y === null);
+    return (typeof x === 'string' ? x.localeCompare(y, 'pt-BR') : x - y) * sentido;
+  });
+  $('corpo').replaceChildren(...linhas.map(l => l.tr));
+  document.querySelectorAll('.seta').forEach(b => b.classList.toggle('ativa', b.dataset.col === col && Number(b.dataset.sentido) === sentido));
+}
+document.querySelectorAll('th[data-col]').forEach(th => {
+  [['▲', 1, 'Crescente'], ['▼', -1, 'Decrescente']].forEach(([seta, sentido, titulo]) => {
+    const b = el('button', seta);
+    Object.assign(b, { type: 'button', className: 'seta', title: titulo });
+    b.dataset.col = th.dataset.col; b.dataset.sentido = sentido;
+    b.onclick = () => { ordem = { col: th.dataset.col, sentido }; ordenar(); };
+    th.append(b);
+  });
+});
+
+async function carregar() {
+  try {
+    const [ins, ig] = await Promise.all([db.collection('inscricao').get(), db.collection('igreja').get()]);
+    const igrejas = {};
+    ig.docs.forEach(d => igrejas[d.id] = d.data().igr_nome);
+    // enviadas primeiro, por ordem de envio; parciais no fim
+    const tempo = d => d.ins_data_inscricao ? d.ins_data_inscricao.toMillis() : Infinity;
+    const lista = ins.docs.map(d => d.data()).sort((a, b) => tempo(a) - tempo(b) || 0);
+    let n = 0;
+    linhas = lista.map(d => {
+      const igreja = igrejas[d.ins_igr_id] || '-';
+      const tr = document.createElement('tr');
+      [d.ins_data_inscricao ? ++n : '-', dataHora(d.ins_data_inscricao), d.ins_nome_crianca, igreja, d.ins_idade ?? '-'].forEach(v => tr.append(el('td', v)));
+      const ver = el('button', 'Ver dados'); ver.type = 'button'; ver.onclick = () => abrir(d, igreja);
+      const td = document.createElement('td'); td.append(ver); tr.append(td);
+      return { tr, n: d.ins_data_inscricao ? n : null, data: d.ins_data_inscricao ? d.ins_data_inscricao.toMillis() : null,
+        nome: d.ins_nome_crianca || null, igreja: igreja === '-' ? null : igreja, idade: d.ins_idade ?? null };
+    });
+    ordenar();
+    $('status').textContent = `${n} enviada(s) e ${lista.length - n} parcial(is).`;
+  } catch (e) { $('status').textContent = 'Erro ao carregar: ' + (e.code || e.message); console.error(e); }
+}
+
+firebase.auth().onAuthStateChanged(user => {
+  if (user) { $('corpo').replaceChildren(); carregar(); }
+  else $('status').textContent = 'Faça login para ver as inscrições.';
+});
+</script>
+</body>
+</html>
